@@ -4,27 +4,27 @@ ArrayDeque61B:
 
 Q: Give an example of at least one idea from the staff solution that would have made your solution better (if any).
 
-A: 
+A: I did not get to see the staff solution, so I cannot compare against it directly. The improvement I can point to in my own code is in toList() and iterator(): both walk the deque through get(i), which takes a modulo on every step, so a full walk does one modulo per element. Computing the front index once and then calling plusOne would do the same work with less arithmetic.
 
 Q: What's something you felt proud of in your code, if anything?
 
-A:
+A: Neither end needs a special case for an empty array. nextFirst and nextLast each mean "the next slot I will write to", so addFirst writes at nextFirst and then steps back, and addLast writes at nextLast and then steps forward; an empty deque is just size == 0, with no index adjustment anywhere.
 
 Q: What's something that was particularly inelegant in your code, if anything?
 
-A:
+A: shrinkIfSparse() is called from both remove methods and copies the whole array when it fires, so a single remove can cost O(n). resize() also resets nextFirst to capacity - 1 and nextLast to size, which is only safe because the 1/4 threshold keeps size well below capacity.
 
 Q: What did you learn by talking to your partner about writing ArrayDeque61B?
 
-A:
+A: There was no partner; I am working through the course alone, so this is my own review rather than a discussion. The question I would have asked someone is whether they also keep nextFirst pointing at the free slot instead of at the first element, because that one choice moves every boundary index by one.
 
 Q: What do you wish you would have known before writing ArrayDeque61B, if anything?
 
-A:
+A: That nextFirst means "the slot I will write to next", not "the first element". Mixing those two up shifts every index by one, and with the modulo the mistake only shows up after the deque wraps.
 
 Q: If you wrote ArrayDeque61B again, what would you do differently, if anything?
 
-A:
+A: I would give toList() and iterator() a shared walk that computes the start index once, and I would write equals() by walking both deques instead of building two ArrayLists.
 
 -----
 
@@ -32,27 +32,27 @@ LinkedListDeque61B:
 
 Q: Give an example of at least one idea from the staff solution that would have made your solution better (if any).
 
-A: 
+A: I have not seen the staff solution. The improvement I can name for my own code is in removeFirst and removeLast: the removed node keeps its item and its links, so the deque still holds on to data it has already given back. Clearing item, prev and next on the removed node would let it be collected sooner.
 
 Q: What's something you felt proud of in your code, if anything?
 
-A:
+A: The sentinel removes every empty-list case. addFirst and addLast only ever relink around the sentinel, and an empty deque is just sentinel.next == sentinel.prev == sentinel, so no method has to check for a null head or tail.
 
 Q: What's something that was particularly inelegant in your code, if anything?
 
-A:
+A: equals() calls toList() on both sides, which builds two ArrayLists just to compare them; two iterators would do it without allocating. The iterator itself is an anonymous inner class, so it keeps a reference to the outer deque.
 
 Q: What did you learn by talking to your partner about writing LinkedListDeque61B?
 
-A:
+A: No partner here either, so nothing came out of a discussion. What I did learn by rereading the code is that the order of the pointer assignments in addFirst and addLast matters: the new node has to have both of its links before its neighbours are pointed at it.
 
 Q: What do you wish you would have known before writing LinkedListDeque61B, if anything?
 
-A:
+A: That the sentinel has to be circular from the constructor, sentinel.prev = sentinel.next = sentinel, before anything is added. Once that holds, addFirst and addLast are four pointer assignments each, and no method needs to know whether the list is empty.
 
 Q: If you wrote LinkedListDeque61B again, what would you do differently, if anything?
 
-A:
+A: I would pull the iterator out into a static nested class and clear the removed node's fields, and I would compare two deques by walking them rather than by building lists.
 
 -----
 
@@ -60,4 +60,4 @@ Meta:
 
 Q: Did you like this design review process? Anything we should do differently next time?
 
-A: 
+A: I did not attend the in-person review, so I cannot judge the group format; I answered these questions against my own code instead. For someone working alone, it would help to mark which of the six questions are the ones that actually change how the code gets written, since the special-case question is the one that sent me back to look at my remove methods.
