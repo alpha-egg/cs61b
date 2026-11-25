@@ -1,60 +1,138 @@
-import jh61b.utils.Reflection;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
-import static com.google.common.truth.Truth.assertThat;
-import static com.google.common.truth.Truth.assertWithMessage;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Random;
 
-/** Performs some basic linked list tests. */
+import static com.google.common.truth.Truth.assertThat;
+
 public class LinkedListDeque61BTest {
 
-    // @Test
-    // /** In this test, we have three different assert statements that verify that addFirst works correctly. */
-    // public void addFirstTestBasic() {
-    //     Deque61B<String> lld1 = new LinkedListDeque61B<>();
+    @Test
+    @DisplayName("addFirst and addLast keep order")
+    public void testAddOrder() {
+        Deque61B<Integer> d = new LinkedListDeque61B<>();
+        d.addLast(0);
+        d.addLast(1);
+        d.addFirst(-1);
+        d.addLast(2);
+        d.addFirst(-2);
+        assertThat(d.toList()).containsExactly(-2, -1, 0, 1, 2).inOrder();
+        assertThat(d.size()).isEqualTo(5);
+    }
 
-    //     lld1.addFirst("back"); // after this call we expect: ["back"]
-    //     assertThat(lld1.toList()).containsExactly("back").inOrder();
+    @Test
+    @DisplayName("new deque is empty")
+    public void testEmpty() {
+        Deque61B<String> d = new LinkedListDeque61B<>();
+        assertThat(d.isEmpty()).isTrue();
+        assertThat(d.size()).isEqualTo(0);
+        assertThat(d.toList()).isEmpty();
+    }
 
-    //     lld1.addFirst("middle"); // after this call we expect: ["middle", "back"]
-    //     assertThat(lld1.toList()).containsExactly("middle", "back").inOrder();
+    @Test
+    @DisplayName("get returns null outside the range")
+    public void testGetBounds() {
+        Deque61B<Integer> d = new LinkedListDeque61B<>();
+        d.addLast(7);
+        d.addLast(8);
+        assertThat(d.get(0)).isEqualTo(7);
+        assertThat(d.get(1)).isEqualTo(8);
+        assertThat(d.get(-1)).isNull();
+        assertThat(d.get(2)).isNull();
+    }
 
-    //     lld1.addFirst("front"); // after this call we expect: ["front", "middle", "back"]
-    //     assertThat(lld1.toList()).containsExactly("front", "middle", "back").inOrder();
+    @Test
+    @DisplayName("getRecursive matches get")
+    public void testGetRecursive() {
+        LinkedListDeque61B<Integer> d = new LinkedListDeque61B<>();
+        for (int i = 0; i < 6; i++) {
+            d.addLast(i * 10);
+        }
+        for (int i = 0; i < 6; i++) {
+            assertThat(d.getRecursive(i)).isEqualTo(d.get(i));
+        }
+        assertThat(d.getRecursive(6)).isNull();
+        assertThat(d.getRecursive(-1)).isNull();
+    }
 
-    //     /* Note: The first two assertThat statements aren't really necessary. For example, it's hard
-    //        to imagine a bug in your code that would lead to ["front"] and ["front", "middle"] failing,
-    //        but not ["front", "middle", "back"].
-    //      */
-    // }
+    @Test
+    @DisplayName("removing from an empty deque returns null")
+    public void testRemoveEmpty() {
+        Deque61B<Integer> d = new LinkedListDeque61B<>();
+        assertThat(d.removeFirst()).isNull();
+        assertThat(d.removeLast()).isNull();
+        assertThat(d.isEmpty()).isTrue();
+    }
 
-    // @Test
-    // /** In this test, we use only one assertThat statement. IMO this test is just as good as addFirstTestBasic.
-    //  *  In other words, the tedious work of adding the extra assertThat statements isn't worth it. */
-    // public void addLastTestBasic() {
-    //     Deque61B<String> lld1 = new LinkedListDeque61B<>();
+    @Test
+    @DisplayName("removeFirst and removeLast take from both ends")
+    public void testRemoveEnds() {
+        Deque61B<Integer> d = new LinkedListDeque61B<>();
+        d.addLast(1);
+        d.addLast(2);
+        d.addLast(3);
+        assertThat(d.removeFirst()).isEqualTo(1);
+        assertThat(d.removeLast()).isEqualTo(3);
+        assertThat(d.removeLast()).isEqualTo(2);
+        assertThat(d.isEmpty()).isTrue();
+    }
 
-    //     lld1.addLast("front"); // after this call we expect: ["front"]
-    //     lld1.addLast("middle"); // after this call we expect: ["front", "middle"]
-    //     lld1.addLast("back"); // after this call we expect: ["front", "middle", "back"]
-    //     assertThat(lld1.toList()).containsExactly("front", "middle", "back").inOrder();
-    // }
+    @Test
+    @DisplayName("random operations match ArrayList")
+    public void testRandomAgainstArrayList() {
+        Deque61B<Integer> d = new LinkedListDeque61B<>();
+        List<Integer> ref = new ArrayList<>();
+        Random r = new Random(1234);
+        for (int step = 0; step < 2000; step++) {
+            int op = r.nextInt(4);
+            if (op == 0) {
+                int v = r.nextInt(100);
+                d.addFirst(v);
+                ref.add(0, v);
+            } else if (op == 1) {
+                int v = r.nextInt(100);
+                d.addLast(v);
+                ref.add(v);
+            } else if (op == 2) {
+                Integer mine = d.removeFirst();
+                Integer expected = ref.isEmpty() ? null : ref.remove(0);
+                assertThat(mine).isEqualTo(expected);
+            } else {
+                Integer mine = d.removeLast();
+                Integer expected = ref.isEmpty() ? null : ref.remove(ref.size() - 1);
+                assertThat(mine).isEqualTo(expected);
+            }
+            assertThat(d.size()).isEqualTo(ref.size());
+            assertThat(d.toList()).isEqualTo(ref);
+        }
+    }
 
-    // @Test
-    // /** This test performs interspersed addFirst and addLast calls. */
-    // public void addFirstAndAddLastTest() {
-    //     Deque61B<Integer> lld1 = new LinkedListDeque61B<>();
+    @Test
+    @DisplayName("iterator walks the deque in order")
+    public void testIterator() {
+        LinkedListDeque61B<Integer> d = new LinkedListDeque61B<>();
+        d.addLast(2);
+        d.addLast(3);
+        d.addFirst(1);
+        List<Integer> seen = new ArrayList<>();
+        for (int x : d) {
+            seen.add(x);
+        }
+        assertThat(seen).containsExactly(1, 2, 3).inOrder();
+    }
 
-    //     /* I've decided to add in comments the state after each call for the convenience of the
-    //        person reading this test. Some programmers might consider this excessively verbose. */
-    //     lld1.addLast(0);   // [0]
-    //     lld1.addLast(1);   // [0, 1]
-    //     lld1.addFirst(-1); // [-1, 0, 1]
-    //     lld1.addLast(2);   // [-1, 0, 1, 2]
-    //     lld1.addFirst(-2); // [-2, -1, 0, 1, 2]
-
-    //     assertThat(lld1.toList()).containsExactly(-2, -1, 0, 1, 2).inOrder();
-    // }
-
-    // Below, you'll write your own tests for LinkedListDeque61B.
+    @Test
+    @DisplayName("equals and toString follow the contents")
+    public void testEqualsAndToString() {
+        LinkedListDeque61B<Integer> a = new LinkedListDeque61B<>();
+        LinkedListDeque61B<Integer> b = new LinkedListDeque61B<>();
+        a.addLast(1);
+        a.addLast(2);
+        b.addFirst(2);
+        b.addFirst(1);
+        assertThat(a).isEqualTo(b);
+        assertThat(a.toString()).isEqualTo("[1, 2]");
+    }
 }
