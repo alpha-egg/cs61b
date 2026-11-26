@@ -1,6 +1,10 @@
 package hashmap;
 
+import java.util.ArrayList;
 import java.util.Collection;
+import java.util.HashSet;
+import java.util.Iterator;
+import java.util.Set;
 
 /**
  *  A hash table-backed Map implementation.
@@ -26,12 +30,20 @@ public class MyHashMap<K, V> implements Map61B<K, V> {
 
     /* Instance Variables */
     private Collection<Node>[] buckets;
-    // You should probably define some more!
+    private int size;
+    private double loadFactor;
+
+    private static final int DEFAULT_CAPACITY = 16;
+    private static final double DEFAULT_LOAD_FACTOR = 0.75;
 
     /** Constructors */
-    public MyHashMap() { }
+    public MyHashMap() {
+        this(DEFAULT_CAPACITY, DEFAULT_LOAD_FACTOR);
+    }
 
-    public MyHashMap(int initialCapacity) { }
+    public MyHashMap(int initialCapacity) {
+        this(initialCapacity, DEFAULT_LOAD_FACTOR);
+    }
 
     /**
      * MyHashMap constructor that creates a backing array of initialCapacity.
@@ -40,7 +52,15 @@ public class MyHashMap<K, V> implements Map61B<K, V> {
      * @param initialCapacity initial size of backing array
      * @param loadFactor maximum load factor
      */
-    public MyHashMap(int initialCapacity, double loadFactor) { }
+    @SuppressWarnings("unchecked")
+    public MyHashMap(int initialCapacity, double loadFactor) {
+        buckets = (Collection<Node>[]) new Collection[initialCapacity];
+        for (int i = 0; i < initialCapacity; i++) {
+            buckets[i] = createBucket();
+        }
+        this.loadFactor = loadFactor;
+        size = 0;
+    }
 
     /**
      * Returns a data structure to be a hash table bucket
@@ -63,11 +83,103 @@ public class MyHashMap<K, V> implements Map61B<K, V> {
      * OWN BUCKET DATA STRUCTURES WITH THE NEW OPERATOR!
      */
     protected Collection<Node> createBucket() {
-        // TODO: Fill in this method.
+        return new ArrayList<>();
+    }
+
+    private int indexOf(K key) {
+        return Math.floorMod(key.hashCode(), buckets.length);
+    }
+
+    private Node find(K key) {
+        for (Node n : buckets[indexOf(key)]) {
+            if (n.key.equals(key)) {
+                return n;
+            }
+        }
         return null;
     }
 
-    // TODO: Implement the methods of the Map61B Interface below
-    // Your code won't compile until you do so!
+    @Override
+    public void put(K key, V value) {
+        Node n = find(key);
+        if (n != null) {
+            n.value = value;
+            return;
+        }
+        buckets[indexOf(key)].add(new Node(key, value));
+        size += 1;
+        if ((double) size / buckets.length > loadFactor) {
+            resize(buckets.length * 2);
+        }
+    }
 
+    @SuppressWarnings("unchecked")
+    private void resize(int newCapacity) {
+        Collection<Node>[] old = buckets;
+        buckets = (Collection<Node>[]) new Collection[newCapacity];
+        for (int i = 0; i < newCapacity; i++) {
+            buckets[i] = createBucket();
+        }
+        for (Collection<Node> bucket : old) {
+            for (Node n : bucket) {
+                buckets[indexOf(n.key)].add(n);
+            }
+        }
+    }
+
+    @Override
+    public V get(K key) {
+        Node n = find(key);
+        return n == null ? null : n.value;
+    }
+
+    @Override
+    public boolean containsKey(K key) {
+        return find(key) != null;
+    }
+
+    @Override
+    public int size() {
+        return size;
+    }
+
+    @SuppressWarnings("unchecked")
+    @Override
+    public void clear() {
+        buckets = (Collection<Node>[]) new Collection[buckets.length];
+        for (int i = 0; i < buckets.length; i++) {
+            buckets[i] = createBucket();
+        }
+        size = 0;
+    }
+
+    @Override
+    public Set<K> keySet() {
+        Set<K> keys = new HashSet<>();
+        for (Collection<Node> bucket : buckets) {
+            for (Node n : bucket) {
+                keys.add(n.key);
+            }
+        }
+        return keys;
+    }
+
+    @Override
+    public V remove(K key) {
+        Iterator<Node> it = buckets[indexOf(key)].iterator();
+        while (it.hasNext()) {
+            Node n = it.next();
+            if (n.key.equals(key)) {
+                it.remove();
+                size -= 1;
+                return n.value;
+            }
+        }
+        return null;
+    }
+
+    @Override
+    public Iterator<K> iterator() {
+        return keySet().iterator();
+    }
 }

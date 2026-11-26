@@ -1,0 +1,50 @@
+Lab 07 speed tests, run from the command line on a Windows 11 machine with the three
+programs in tests/speed. Every number is one run, so they show the growth trend rather
+than exact constants.
+
+1. InsertRandomSpeedTest, random strings of length L = 10
+   N = 20000    ULLMap 0.66
+   N = 200000   MyHashMap 0.20    Java HashMap 0.08
+
+   ULLMap is a single linked list, so every put walks the whole list to check whether
+   the key is already there. Ten times more elements cost roughly a hundred times more
+   work, and 200000 inserts did not finish. MyHashMap hashes the key straight to a
+   bucket, so 200000 inserts take 0.20 s, about 2.5 times slower than the built-in
+   HashMap, which is the same order of magnitude.
+
+2. InsertInOrderSpeedTest, lexicographically increasing strings
+   N = 20000    ULLMap 1.12
+   N = 200000   MyHashMap 0.15    Java HashMap 0.12
+
+   This is the input that destroys an unbalanced search tree: a BSTMap fed keys in
+   sorted order degenerates into a list. MyHashMap does not care about the order at all,
+   because hashCode scatters the keys over the buckets before any comparison happens,
+   so its time is basically the same as in the random test.
+
+3. BucketsSpeedTest, L = 10, N = 200000, same map with different bucket types
+   ArrayList 0.33    LinkedList 0.32    HashSet 0.42    Stack 0.31    ArrayDeque 0.34
+
+   All five are within noise of each other, and that is expected given how the bucket
+   is used here: we search a bucket by iterating over the Collection and comparing keys,
+   so a lookup costs O(k) for a bucket holding k nodes no matter what class implements
+   it. Using a HashSet as the bucket does not turn the search into O(1), because the
+   hash of the bucket is computed from the Node object, not from the key, and we still
+   have to walk the nodes to compare keys. It measured slightly slower only because it
+   pays hashing overhead for every insertion. If we gave Node an equals and hashCode
+   built on the key, a HashSet bucket could answer "is this key here" in constant time
+   and the bucket type would start to matter, but then the bucket would be doing the
+   work the whole hash table is supposed to do.
+
+4. HashMap or TreeMap?
+
+   A hash map gives average O(1) put and get and stores nothing about order, so it is
+   the right choice when the job is only insert, lookup and delete: counting word
+   frequencies, caches, de-duplication, symbol tables. It is also easy to get right,
+   which is why the built-in HashMap and this lab's version stay within a factor of two.
+   A search tree gives O(log N) and keeps the keys sorted, which a hash map cannot do
+   without sorting on demand, so TreeMap wins when the program needs keys in order,
+   range queries, or the smallest key larger than some value. Hash maps also degrade to
+   O(N) if many keys land in the same bucket, which happens with a bad hashCode or with
+   an adversarial input, while a balanced tree keeps its guarantee. My BSTMap from lab06
+   is the cheapest illustration of the other risk: it is only O(log N) while the input
+   order stays random, and sorted input turns it into a linked list.
