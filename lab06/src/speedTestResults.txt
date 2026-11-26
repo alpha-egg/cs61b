@@ -1,0 +1,32 @@
+Speed test: InsertRandomSpeedTest.java (lab06), run from the command line on a Windows 11 machine.
+Each run inserted N random strings of length L as <String, Integer> pairs and reports the
+elapsed time from the Stopwatch inside the test. The maps compared are ULLMap (linked list),
+my BSTMap, Java's TreeMap and Java's HashMap.
+
+L = 10
+N = 1000     ULLMap 0.00   BSTMap 0.00   TreeMap 0.00   HashMap 0.00
+N = 5000     ULLMap 0.03   BSTMap 0.00   TreeMap 0.00   HashMap 0.00
+N = 20000    ULLMap 0.50   BSTMap 0.00   TreeMap 0.01   HashMap 0.00
+N = 100000   ULLMap crashed with a stack overflow before finishing the run
+             BSTMap 0.03   TreeMap 0.04   HashMap 0.02
+
+L = 50
+N = 100000   BSTMap 0.06   TreeMap 0.05   HashMap 0.02
+
+Observations:
+ULLMap keeps its keys in one unordered linked list, so every put has to scan the whole list
+first to check whether the key already exists. Its cost grows quadratically: 5000 inserts are
+already 0.03 s and 20000 inserts need 0.50 s, a factor of 10 for 4 times the input. At 100000
+inserts it did not finish at all.
+
+BSTMap only compares along one root-to-leaf path, so a put costs time proportional to the
+height of the tree, which is about log2(N) when the strings arrive in random order. 20000
+inserts are below the 0.01 s resolution of the stopwatch, and 100000 inserts still take only
+0.03 s. That is the same order as Java's TreeMap (0.03-0.04 s), which is also a balanced
+search tree, so the implementation behaves like a real search tree rather than like a list.
+
+HashMap is the fastest of the four (0.02 s for 100000 inserts) because it hashes the key and
+goes almost straight to the right bucket instead of comparing keys down a tree.
+
+All timings are single runs on one machine, so they only show the growth trend, not exact
+constants.
