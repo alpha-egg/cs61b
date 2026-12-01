@@ -1,0 +1,189 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>CS 61B Project 3 Design Document</title>
+<style>
+  @page { size: A4; margin: 18mm 16mm 16mm 16mm; }
+  body { font-family: "Segoe UI", "Helvetica Neue", Arial, sans-serif; font-size: 10.5pt;
+         line-height: 1.5; color: #1a1a1a; margin: 0; }
+  h1 { font-size: 17pt; margin: 0 0 2mm 0; letter-spacing: .2px; }
+  .sub { color: #666; font-size: 9.5pt; margin-bottom: 6mm; }
+  h2 { font-size: 12pt; margin: 6mm 0 2mm 0; padding-bottom: 1mm;
+       border-bottom: 1px solid #d8d8d8; color: #111; }
+  h3 { font-size: 10.5pt; margin: 4mm 0 1mm 0; color: #222; }
+  p { margin: 0 0 2.2mm 0; }
+  ul { margin: 0 0 2.5mm 0; padding-left: 5mm; }
+  li { margin-bottom: 1.1mm; }
+  code { font-family: Consolas, "Courier New", monospace; font-size: 9.3pt;
+         background: #f3f4f6; padding: 0 1mm; border-radius: 2px; }
+  .meta { display: flex; gap: 8mm; font-size: 9.5pt; color: #444;
+          border-top: 1px solid #ddd; border-bottom: 1px solid #ddd; padding: 2mm 0; margin-bottom: 5mm; }
+  table { border-collapse: collapse; width: 100%; font-size: 9.3pt; margin: 1mm 0 3mm 0; }
+  th, td { border: 1px solid #dcdcdc; padding: 1.5mm 2mm; text-align: left; vertical-align: top; }
+  th { background: #f5f6f8; font-weight: 600; }
+  pre { font-family: Consolas, monospace; font-size: 8.8pt; background: #f7f7f9;
+        border-left: 2px solid #c9ccd3; padding: 2mm 3mm; margin: 1mm 0 3mm 0;
+        white-space: pre-wrap; line-height: 1.35; }
+  .note { font-size: 9.3pt; color: #555; }
+</style>
+</head>
+<body>
+
+<h1>Project 3: Build Your Own World — Design Document</h1>
+<div class="sub">A tile-based 2D world exploration engine</div>
+
+<div class="meta">
+  <span><strong>Name:</strong> Wang Xuqi</span>
+  <span><strong>Course:</strong> CS 61B, Spring 2025</span>
+  <span><strong>Group:</strong> single-person (no partner)</span>
+</div>
+
+<h2>1. Overview</h2>
+<p>The program generates a pseudo-random world from a seed, lets the user walk an avatar around it, and
+stores the whole game as a short string so it can be saved and rebuilt exactly later. Rendering is done by
+the provided <code>TERenderer</code> over a <code>TETile[][]</code> grid; all game logic lives in the
+<code>core</code> package. The design follows the course roadmap: world generation first, then the main
+menu, then interactivity, HUD, saving/loading, and finally one ambition feature.</p>
+<p>Two ideas drive the whole design. First, <em>everything derives from the seed plus the sequence of
+keystrokes</em>, so a save file never has to store the grid itself. Second, generation is split into
+independent passes (rooms, hallways, decoration, walls) so each pass can be tuned or replaced without
+touching the others.</p>
+
+<h2>2. Classes and Data Structures</h2>
+
+<h3>core.Main</h3>
+<p>Entry point. Owns the top-level loop: show the main menu, then either start a new game from a typed
+seed or load one from disk, then hand control to <code>Game.run()</code>. Holds no world state itself.</p>
+
+<h3>core.World</h3>
+<ul>
+  <li><code>TETile[][] tiles</code> — the grid; <code>tiles[x][y]</code> is one tile.</li>
+  <li><code>int width</code>, <code>int height</code> — grid dimensions.</li>
+</ul>
+<p>Methods: <code>tileAt(x, y)</code>, <code>setTile(x, y, tile)</code>, <code>inBounds(x, y)</code>,
+<code>fill(tile)</code>. Nothing else; the class stays a thin wrapper so no one mutates the array directly.</p>
+
+<h3>core.WorldGenerator</h3>
+<ul>
+  <li><code>Random rand</code> — seeded from the user's seed, so a seed always yields the same world.</li>
+  <li><code>List&lt;Room&gt; rooms</code> — rooms placed so far, in placement order.</li>
+</ul>
+<p>Methods: <code>generate(World)</code> runs the passes in order; <code>placeRooms()</code>,
+<code>connectRooms()</code>, <code>decorate()</code>, <code>addWalls()</code>, <code>spawnPoint()</code>.</p>
+
+<h3>core.Room</h3>
+<ul>
+  <li><code>int x, y, width, height</code> — top-left corner and size.</li>
+</ul>
+<p>Methods: <code>centerX()</code>, <code>centerY()</code>, <code>intersects(Room other)</code> (true when
+the rooms touch, with a one-tile gap), <code>carve(World world)</code> fills the interior with
+<code>Tileset.FLOOR</code>.</p>
+
+<h3>core.Avatar</h3>
+<ul>
+  <li><code>int x, y</code> — current position.</li>
+</ul>
+<p>Methods: <code>move(World world, int dx, int dy)</code> moves only when the target tile is walkable
+(floor, grass, flower, sand, unlocked door) and returns whether the position changed; <code>draw(World)</code>
+puts <code>Tileset.AVATAR</code> on the grid.</p>
+
+<h3>core.Game</h3>
+<ul>
+  <li><code>World world</code>, <code>Avatar avatar</code>, <code>TERenderer renderer</code>.</li>
+  <li><code>long seed</code> — kept so the save string can be rebuilt later.</li>
+  <li><code>StringBuilder moves</code> — every accepted move, appended as one character (<code>w a s d</code>).</li>
+  <li><code>boolean menuOpen</code> — true while <code>ESC</code> menu is displayed.</li>
+</ul>
+<p>Methods: <code>run()</code> (the render/input loop), <code>handleKey(char c)</code>,
+<code>drawHud()</code>, <code>save()</code>.</p>
+
+<h3>core.Menu</h3>
+<p>Static screens drawn with <code>StdDraw</code>: <code>showMainMenu()</code> returns
+<code>'N'</code>, <code>'L'</code> or <code>'Q'</code>; <code>readSeed()</code> accumulates typed digits
+on screen and returns a <code>long</code> when <code>S</code> is pressed. Lowercase input is normalized at
+the top of each loop so the rest of the code sees one case.</p>
+
+<h3>core.SaveLoad</h3>
+<ul>
+  <li><code>static final String FILE = "save.txt"</code> — save location.</li>
+</ul>
+<p>Methods: <code>save(long seed, String moves)</code> writes <code>&lt;seed&gt;s&lt;moves&gt;</code>;
+<code>load()</code> reads that string back and returns it as a <code>long</code> plus a
+<code>String</code>; <code>replay(long seed, String moves)</code> builds the world and applies the moves in
+order to reach the saved state.</p>
+
+<h2>3. Algorithms</h2>
+
+<h3>3.1 World generation</h3>
+<pre>generate():
+  fill every tile with NOTHING
+  repeat until N rooms are placed (or 200 attempts):
+      pick w = uniform(4, 9), h = uniform(4, 9), x, y inside the grid
+      if the new room touches any placed room (1-tile buffer): skip it
+      carve it to FLOOR and remember it
+  for each room after the first:
+      connect its center to the nearest already-connected room's center
+      with an L-shaped hallway; the horizontal leg goes first half the time
+  sprinkle decoration on FLOOR tiles: grass, flowers, occasional water pond
+  every tile with a FLOOR (or walkable) neighbor becomes WALL
+  avatar spawns on a random FLOOR tile</pre>
+<p>Connecting each room to the <em>nearest already connected</em> room guarantees the whole world is
+reachable; no separate graph search is needed at generation time. A one-pass flood fill over FLOOR tiles is
+still run afterwards as a self-check during development: if the reachable count is smaller than the total
+floor count, the generator throws, which is how corridor bugs get caught immediately instead of during
+play-testing.</p>
+
+<h3>3.2 Menu flow</h3>
+<pre>showMainMenu: draw title + N / L / Q, loop on keys until one of them is pressed
+readSeed:     digits are appended to a StringBuilder and echoed on screen;
+              S starts the game, the string is parsed as a long
+load:         read save.txt, rebuild the world from the seed, replay the moves</pre>
+
+<h3>3.3 Interactivity and rendering</h3>
+<p>The game loop polls <code>StdDraw.hasNextKeyTyped()</code>, consumes one character, updates the model,
+then redraws. Movement is four-directional; a blocked move costs nothing and is not recorded. The avatar's
+old tile is restored to the tile underneath it (kept in the <code>World</code> grid) before the new one is
+painted, so walking over flowers does not erase them.</p>
+
+<h3>3.4 HUD</h3>
+<p>A fixed band above the world shows the seed, the avatar coordinates, the number of moves, and the key
+hints. It is drawn after <code>renderFrame</code> on every frame; the band is reserved by initializing the
+renderer with a height larger than the world height.</p>
+
+<h3>3.5 Saving and loading</h3>
+<p>A save is the seed followed by the recorded moves, for example <code>12345swasdww</code>. Loading
+regenerates the world from the seed and replays the moves, which lands the avatar in the exact same spot
+with the exact same world. This keeps save files tiny and makes determinism testable: replaying the same
+string twice must produce identical grids (checked by comparing the grid before and after a save/load
+round trip).</p>
+
+<h3>3.6 Ambition feature</h3>
+<p>Planned: two extra layers on top of the base game, chosen from the ambition list — theme-biased
+generation (caves vs. rooms, picked by seed) and a small collection mechanic (items on the floor, an
+inventory counter in the HUD). Both reuse the existing passes, so the risk stays low.</p>
+
+<h2>4. Edge Cases</h2>
+<ul>
+  <li>Seed 0 and very large seeds: the generator only uses the seed to construct <code>Random</code>, so any
+  <code>long</code> works.</li>
+  <li>A world where too few rooms fit: the attempt cap stops the loop and the world is still connected
+  because the rooms that exist are linked.</li>
+  <li>Avatar spawn: only walkable tiles are candidates, so the avatar never starts inside a wall.</li>
+  <li>Walking into a wall, water or a locked door: the move is rejected and not appended to the move log.</li>
+  <li>Missing or empty <code>save.txt</code>: load returns to the main menu instead of crashing.</li>
+  <li>Keys other than the documented ones (including Backspace on the seed screen) are ignored.</li>
+</ul>
+
+<h2>5. Testing Plan</h2>
+<ul>
+  <li>Generate 200 seeds in a headless harness and assert that every floor tile is reachable and that the
+  avatar spawns on floor.</li>
+  <li>Save/load round trip on random move sequences: the grid after loading must equal the grid before
+  saving, tile for tile.</li>
+  <li>Movement tests at the world edges and against each non-walkable tile type.</li>
+  <li>Manual play-testing of the menus, seed entry and HUD, since key handling is hard to assert headlessly.</li>
+</ul>
+
+</body>
+</html>
