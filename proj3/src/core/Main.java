@@ -14,14 +14,20 @@ public class Main {
             }
 
             long seed;
+            String savedMoves = "";
             if (choice == 'N') {
                 seed = Menu.readSeed();
             } else {
-                Menu.showMessage("No save file yet.");
-                continue;
+                String[] save = SaveLoad.load();
+                if (save == null) {
+                    Menu.showMessage("No save file yet.");
+                    continue;
+                }
+                seed = Long.parseLong(save[0]);
+                savedMoves = save[1];
             }
 
-            new Game(seed, renderer).run();
+            new Game(seed, renderer, savedMoves).run();
             Menu.setup();
         }
     }
