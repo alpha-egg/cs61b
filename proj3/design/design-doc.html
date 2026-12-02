@@ -158,10 +158,20 @@ with the exact same world. This keeps save files tiny and makes determinism test
 string twice must produce identical grids (checked by comparing the grid before and after a save/load
 round trip).</p>
 
-<h3>3.6 Ambition feature</h3>
-<p>Planned: two extra layers on top of the base game, chosen from the ambition list — theme-biased
-generation (caves vs. rooms, picked by seed) and a small collection mechanic (items on the floor, an
-inventory counter in the HUD). Both reuse the existing passes, so the risk stays low.</p>
+<h3>3.6 Ambition features</h3>
+<p>The 30 ambition points come from one primary feature and one secondary feature, both of which reuse
+what the base game already tracks.</p>
+<p><em>Line of sight</em> (primary). While it is on, the renderer only receives the tiles the avatar can
+actually see: rays are cast from the avatar in every direction, each ray stops at the first wall, and every
+tile the rays never reach is drawn as empty space. Toggling it on and off is a single keypress, and the
+world itself is untouched, so the toggle has no effect on saving.</p>
+<p><em>Replay</em> (secondary). The save file already contains the seed plus every accepted move, so the
+menu can rebuild the world and re-apply that move list one step at a time, animating the whole run; when the
+replay ends the game is left running in exactly the state the save describes.</p>
+
+<h3>3.7 Saving keys</h3>
+<p>Saving happens in the world view: pressing <code>:</code> and then <code>q</code> writes the save file and
+exits immediately, as the spec requires. Loading is the <code>L</code> option on the main menu.</p>
 
 <h2>4. Edge Cases</h2>
 <ul>
@@ -184,6 +194,25 @@ inventory counter in the HUD). Both reuse the existing passes, so the risk stays
   <li>Movement tests at the world edges and against each non-walkable tile type.</li>
   <li>Manual play-testing of the menus, seed entry and HUD, since key handling is hard to assert headlessly.</li>
 </ul>
+
+<h2>6. Risks and Open Questions</h2>
+<ul>
+  <li>Line of sight is the feature most likely to look wrong: a ray that slips through a wall corner makes
+  the world look broken, so the ray spacing is tuned and the toggle is kept on one key so it can be compared
+  against the normal view instantly.</li>
+  <li>Save files depend on the generator staying deterministic for a given seed. Changing the generation
+  passes invalidates old saves, which is acceptable for a class project but is the first thing to document.</li>
+  <li>Long move logs make replays slow to watch; a replay of a few hundred moves already takes several
+  seconds at the current frame delay.</li>
+  <li>If a room layout ends up with very few rooms, the world looks sparse rather than broken; the attempt
+  cap keeps generation from hanging instead of forcing a minimum room count.</li>
+</ul>
+
+<h2>7. Division of Work</h2>
+<p>This is a single-person submission: all generation, menu, interaction, HUD, saving and the two ambition
+features were written by the same person, so there is no hand-off to describe. The order of work followed
+the spec: generation first, then the menu, then movement, the HUD, saving and finally the ambition
+features.</p>
 
 </body>
 </html>

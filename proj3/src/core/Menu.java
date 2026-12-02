@@ -34,6 +34,9 @@ public class Menu {
                 if (key == 'l') {
                     return 'L';
                 }
+                if (key == 'r') {
+                    return 'R';
+                }
                 if (key == 'q') {
                     return 'Q';
                 }
@@ -76,9 +79,10 @@ public class Menu {
         StdDraw.text(CANVAS_WIDTH / 2.0, 30, "BUILD YOUR OWN WORLD");
 
         StdDraw.setFont(new Font("Monaco", Font.PLAIN, 18));
-        StdDraw.text(CANVAS_WIDTH / 2.0, 21, "N)  New Game");
-        StdDraw.text(CANVAS_WIDTH / 2.0, 17, "L)  Load Game");
-        StdDraw.text(CANVAS_WIDTH / 2.0, 13, "Q)  Quit");
+        StdDraw.text(CANVAS_WIDTH / 2.0, 23, "N)  New Game");
+        StdDraw.text(CANVAS_WIDTH / 2.0, 19, "L)  Load Game");
+        StdDraw.text(CANVAS_WIDTH / 2.0, 15, "R)  Replay Saved Run");
+        StdDraw.text(CANVAS_WIDTH / 2.0, 11, "Q)  Quit");
 
         StdDraw.setPenColor(DIM);
         StdDraw.setFont(new Font("Monaco", Font.PLAIN, 13));

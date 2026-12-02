@@ -2,6 +2,8 @@ package core;
 
 import edu.princeton.cs.algs4.StdDraw;
 import tileengine.TERenderer;
+import tileengine.TETile;
+import tileengine.Tileset;
 
 import java.awt.Font;
 import java.util.ArrayList;
@@ -15,6 +17,7 @@ public class Game {
     private static final int WORLD_WIDTH = 80;
     private static final int WORLD_HEIGHT = 40;
     private static final int HUD_HEIGHT = 4;
+    private static final int SIGHT_RADIUS = 10;
 
     private final TERenderer renderer;
     private final World world;
@@ -22,6 +25,7 @@ public class Game {
     private final long seed;
     private final StringBuilder moveLog;
     private boolean colonHeld;
+    private boolean lineOfSight;
     private int moves;
 
     public Game(long seed, TERenderer renderer) {
@@ -82,10 +86,64 @@ public class Game {
             while (StdDraw.hasNextKeyTyped()) {
                 handleKey(StdDraw.nextKeyTyped());
             }
-            renderer.renderFrame(world.tiles());
+            renderer.renderFrame(view());
             drawHud();
             StdDraw.show();
             StdDraw.pause(16);
+        }
+    }
+
+    /** Animates the saved moves, then leaves the game running from the resulting state. */
+    public void replayVisually(String savedMoves) {
+        renderer.initialize(WORLD_WIDTH, WORLD_HEIGHT + HUD_HEIGHT);
+        for (char key : savedMoves.toCharArray()) {
+            replay(key);
+            renderer.renderFrame(view());
+            drawHud();
+            StdDraw.show();
+            StdDraw.pause(45);
+        }
+    }
+
+    /**
+     * The grid handed to the renderer: the world itself, or only the tiles the avatar can see when
+     * line of sight is switched on.
+     */
+    private TETile[][] view() {
+        if (!lineOfSight) {
+            return world.tiles();
+        }
+
+        boolean[][] seen = new boolean[WORLD_WIDTH][WORLD_HEIGHT];
+        seen[avatar.x()][avatar.y()] = true;
+        for (double angle = 0; angle < 2 * Math.PI; angle += 0.015) {
+            castRay(seen, Math.cos(angle), Math.sin(angle));
+        }
+
+        TETile[][] shown = new TETile[WORLD_WIDTH][WORLD_HEIGHT];
+        for (int x = 0; x < WORLD_WIDTH; x += 1) {
+            for (int y = 0; y < WORLD_HEIGHT; y += 1) {
+                shown[x][y] = seen[x][y] ? world.tileAt(x, y) : Tileset.NOTHING;
+            }
+        }
+        return shown;
+    }
+
+    private void castRay(boolean[][] seen, double dx, double dy) {
+        double x = avatar.x() + 0.5;
+        double y = avatar.y() + 0.5;
+        for (int step = 0; step < 2 * SIGHT_RADIUS; step += 1) {
+            x += dx * 0.5;
+            y += dy * 0.5;
+            int tileX = (int) Math.floor(x);
+            int tileY = (int) Math.floor(y);
+            if (!world.inBounds(tileX, tileY)) {
+                return;
+            }
+            seen[tileX][tileY] = true;
+            if (world.tileAt(tileX, tileY) == Tileset.WALL) {
+                return;
+            }
         }
     }
 
@@ -96,7 +154,8 @@ public class Game {
         StdDraw.textLeft(1, WORLD_HEIGHT + 2.4,
                 "seed " + seed + "    pos (" + avatar.x() + ", " + avatar.y() + ")    moves " + moves);
         StdDraw.textLeft(1, WORLD_HEIGHT + 1.1,
-                "WASD move    :q save and quit    mouse over a tile for its name");
+                "WASD move    v line of sight " + (lineOfSight ? "on " : "off")
+                        + "    :q save and quit    hover a tile for its name");
 
         int mouseX = (int) Math.floor(StdDraw.mouseX());
         int mouseY = (int) Math.floor(StdDraw.mouseY());
@@ -124,6 +183,8 @@ public class Game {
 
         if (key == ':') {
             colonHeld = true;
+        } else if (key == 'v') {
+            lineOfSight = !lineOfSight;
         } else if (key == 'w') {
             step(0, 1, 'w');
         } else if (key == 'a') {

@@ -27,7 +27,13 @@ public class Main {
                 savedMoves = save[1];
             }
 
-            new Game(seed, renderer, savedMoves).run();
+            if (choice == 'R') {
+                Game replay = new Game(seed, renderer);
+                replay.replayVisually(savedMoves);
+                replay.run();
+            } else {
+                new Game(seed, renderer, savedMoves).run();
+            }
             Menu.setup();
         }
     }
