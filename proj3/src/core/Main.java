@@ -3,17 +3,26 @@ package core;
 import tileengine.TERenderer;
 
 public class Main {
-    private static final int WORLD_WIDTH = 80;
-    private static final int WORLD_HEIGHT = 40;
-    private static final long SEED = 12345L;
-
     public static void main(String[] args) {
-        TERenderer ter = new TERenderer();
-        ter.initialize(WORLD_WIDTH, WORLD_HEIGHT);
+        TERenderer renderer = new TERenderer();
+        Menu.setup();
 
-        World world = new World(WORLD_WIDTH, WORLD_HEIGHT);
-        new WorldGenerator(SEED).generate(world);
+        while (true) {
+            char choice = Menu.showMainMenu();
+            if (choice == 'Q') {
+                System.exit(0);
+            }
 
-        ter.renderFrame(world.tiles());
+            long seed;
+            if (choice == 'N') {
+                seed = Menu.readSeed();
+            } else {
+                Menu.showMessage("No save file yet.");
+                continue;
+            }
+
+            new Game(seed, renderer).run();
+            Menu.setup();
+        }
     }
 }
