@@ -3,6 +3,7 @@ package core;
 import edu.princeton.cs.algs4.StdDraw;
 import tileengine.TERenderer;
 
+import java.awt.Font;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Random;
@@ -13,6 +14,7 @@ import java.util.Random;
 public class Game {
     private static final int WORLD_WIDTH = 80;
     private static final int WORLD_HEIGHT = 40;
+    private static final int HUD_HEIGHT = 4;
 
     private final TERenderer renderer;
     private final World world;
@@ -56,14 +58,37 @@ public class Game {
     }
 
     public void run() {
-        renderer.initialize(WORLD_WIDTH, WORLD_HEIGHT);
+        renderer.initialize(WORLD_WIDTH, WORLD_HEIGHT + HUD_HEIGHT);
         while (true) {
-            renderer.renderFrame(world.tiles());
             while (StdDraw.hasNextKeyTyped()) {
                 handleKey(StdDraw.nextKeyTyped());
             }
+            renderer.renderFrame(world.tiles());
+            drawHud();
+            StdDraw.show();
             StdDraw.pause(16);
         }
+    }
+
+    private void drawHud() {
+        StdDraw.setPenColor(200, 205, 215);
+        StdDraw.setFont(new Font("Monaco", Font.PLAIN, 11));
+
+        StdDraw.textLeft(1, WORLD_HEIGHT + 2.4,
+                "seed " + seed + "    pos (" + avatar.x() + ", " + avatar.y() + ")    moves " + moves);
+        StdDraw.textLeft(1, WORLD_HEIGHT + 1.1, "WASD move    q quit    mouse over a tile for its name");
+
+        int mouseX = (int) Math.floor(StdDraw.mouseX());
+        int mouseY = (int) Math.floor(StdDraw.mouseY());
+        String label;
+        if (mouseY >= WORLD_HEIGHT) {
+            label = "hover the world";
+        } else if (!world.inBounds(mouseX, mouseY)) {
+            label = "outside the world";
+        } else {
+            label = world.tileAt(mouseX, mouseY).description();
+        }
+        StdDraw.textRight(WORLD_WIDTH - 1, WORLD_HEIGHT + 1.1, label);
     }
 
     private void handleKey(char typed) {
