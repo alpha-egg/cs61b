@@ -16,7 +16,11 @@ public class HeapSort {
      * Read through it carefully and try to understand how it works.
      */
     public static void sort(int[] arr) {
-        // TODO: Implement heap sort
+        heapify(arr);
+        for (int limit = arr.length; limit > 1; limit -= 1) {
+            swap(arr, 0, limit - 1);
+            bubbleDown(arr, 0, limit - 1);
+        }
     }
 
     /**
@@ -28,7 +32,9 @@ public class HeapSort {
      * Suggested helper method that will make it easier for you to implement heap sort.
      */
     private static void heapify(int[] arr) {
-        // TODO: Implement heapify
+        for (int i = arr.length - 1; i >= 0; i -= 1) {
+            bubbleDown(arr, i, arr.length);
+        }
     }
 
 

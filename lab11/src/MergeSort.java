@@ -12,8 +12,20 @@ public class MergeSort {
      *
      */
     public static int[] sort(int[] arr) {
-        // TODO: Implement merge sort
-        return arr;
+        if (arr.length <= 1) {
+            return arr;
+        }
+
+        int mid = arr.length / 2;
+        int[] left = new int[mid];
+        int[] right = new int[arr.length - mid];
+        for (int i = 0; i < mid; i += 1) {
+            left[i] = arr[i];
+        }
+        for (int i = mid; i < arr.length; i += 1) {
+            right[i - mid] = arr[i];
+        }
+        return merge(sort(left), sort(right));
     }
 
     /**
@@ -26,7 +38,23 @@ public class MergeSort {
      */
     private static int[] merge(int[] a, int[] b) {
         int[] c = new int[a.length + b.length];
-        // TODO: Implement merge
+        int i = 0;
+        int j = 0;
+        for (int k = 0; k < c.length; k += 1) {
+            if (i == a.length) {
+                c[k] = b[j];
+                j += 1;
+            } else if (j == b.length) {
+                c[k] = a[i];
+                i += 1;
+            } else if (a[i] <= b[j]) {
+                c[k] = a[i];
+                i += 1;
+            } else {
+                c[k] = b[j];
+                j += 1;
+            }
+        }
         return c;
     }
 }
