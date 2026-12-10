@@ -9,7 +9,7 @@
          line-height: 1.5; color: #1a1a1a; margin: 0; }
   h1 { font-size: 17pt; margin: 0 0 2mm 0; letter-spacing: .2px; }
   .sub { color: #666; font-size: 9.5pt; margin-bottom: 6mm; }
-  h2 { font-size: 12pt; margin: 6mm 0 2mm 0; padding-bottom: 1mm;
+  h2 { font-size: 12pt; margin: 3mm 0 2mm 0; padding-bottom: 1mm;
        border-bottom: 1px solid #d8d8d8; color: #111; }
   h3 { font-size: 10.5pt; margin: 4mm 0 1mm 0; color: #222; }
   p { margin: 0 0 2.2mm 0; }
@@ -30,8 +30,8 @@
 </head>
 <body>
 
-<h1>Project 3: Build Your Own World — Design Document</h1>
-<div class="sub">A tile-based 2D world exploration engine</div>
+<h1>Project 3: Build Your Own World</h1>
+<div class="sub">Design document: how the eight classes in <code>core</code> build, play, and rebuild a world</div>
 
 <div class="meta">
   <span><strong>Name:</strong> Wang Xuqi</span>
@@ -40,179 +40,152 @@
 </div>
 
 <h2>1. Overview</h2>
-<p>The program generates a pseudo-random world from a seed, lets the user walk an avatar around it, and
-stores the whole game as a short string so it can be saved and rebuilt exactly later. Rendering is done by
-the provided <code>TERenderer</code> over a <code>TETile[][]</code> grid; all game logic lives in the
-<code>core</code> package. The design follows the course roadmap: world generation first, then the main
-menu, then interactivity, HUD, saving/loading, and finally one ambition feature.</p>
-<p>Two ideas drive the whole design. First, <em>everything derives from the seed plus the sequence of
-keystrokes</em>, so a save file never has to store the grid itself. Second, generation is split into
-independent passes (rooms, hallways, decoration, walls) so each pass can be tuned or replaced without
-touching the others.</p>
+<p>The program asks for a seed, turns it into an 80 by 40 tile world, and lets the player walk an avatar
+around with the WASD keys. The same seed always builds the same world, and a save file stores only the seed
+plus the accepted moves, so loading rebuilds the game by regenerating and replaying. All game code is in the
+eight <code>core</code> classes, on the provided <code>TERenderer</code>. Two ambition features sit on top: line of sight on <code>v</code>, and a menu option <code>R</code> that replays a saved run.</p>
 
-<h2>2. Classes and Data Structures</h2>
+<h2>2. Classes and Instance Variables</h2>
+<table>
+  <tr><th>Class</th><th>Fields and constants</th><th>Methods, high level</th></tr>
+  <tr><td><code>Main</code></td><td>none</td>
+      <td><code>main</code>: menu loop. <code>N</code> asks for a seed, <code>L</code> loads a save,
+      <code>R</code> replays it, <code>Q</code> exits; no save file shows a notice.</td></tr>
+  <tr><td><code>World</code></td>
+      <td><code>TETile[][] tiles</code>, <code>int width</code>, <code>int height</code> (final)</td>
+      <td><code>tileAt</code> (<code>NOTHING</code> outside the grid), <code>setTile</code> (drops
+      out-of-bounds writes), <code>inBounds</code>, <code>fill</code>, <code>tiles()</code>; static
+      <code>walkable</code>: <code>FLOOR</code>, <code>GRASS</code>, <code>FLOWER</code>,
+      <code>SAND</code>, <code>UNLOCKED_DOOR</code> (only the first three are generated).</td></tr>
+  <tr><td><code>Room</code></td>
+      <td><code>int x, y</code> (bottom-left corner), <code>width</code>, <code>height</code></td>
+      <td><code>centerX()</code>/<code>centerY()</code>, accessors; <code>touches(Room)</code>:
+      rectangles overlap after each grows one tile; <code>carve(World)</code> fills the rectangle with
+      <code>FLOOR</code>.</td></tr>
+  <tr><td><code>WorldGenerator</code></td>
+      <td><code>Random rand</code>; <code>List&lt;Room&gt; rooms</code>; <code>ROOM_TARGET 14</code>,
+      <code>ROOM_TRIES 400</code>, <code>ROOM_MIN 4</code>, <code>ROOM_MAX 9</code></td>
+      <td><code>generate(World)</code>: <code>placeRooms</code>, <code>connectRooms</code>,
+      <code>decorate</code>, <code>addWalls</code>; helpers <code>overlaps</code>, <code>distance</code>,
+      <code>carveHallway</code> with the carve helpers, <code>addPond</code>, <code>hasFloorNeighbor</code>;
+      <code>rooms()</code> exposes the list.</td></tr>
+  <tr><td><code>Avatar</code></td>
+      <td><code>int x, y</code>; <code>TETile under</code></td>
+      <td>The constructor records the tile under the avatar and writes <code>AVATAR</code>.
+      <code>move(world, dx, dy)</code> returns <code>false</code> on a blocked target, else restores
+      <code>under</code> at the old tile and records the new one, so flowers survive being walked on.
+      Accessors <code>x()</code>, <code>y()</code>.</td></tr>
+  <tr><td><code>Game</code></td>
+      <td><code>world</code>, <code>avatar</code>, <code>renderer</code>, <code>seed</code> (final);
+      <code>StringBuilder moveLog</code>; <code>int moves</code>; <code>boolean colonHeld</code>;
+      <code>boolean lineOfSight</code>; <code>WORLD_WIDTH 80</code>, <code>WORLD_HEIGHT 40</code>,
+      <code>HUD_HEIGHT 4</code>, <code>SIGHT_RADIUS 10</code></td>
+      <td><code>run()</code>: render/input loop; <code>handleKey(char)</code>; <code>step</code>/
+      <code>replay</code>: movement; <code>spawnPoint()</code>: start tile; <code>view()</code>/
+      <code>castRay</code>: grid to draw; <code>drawHud()</code>; <code>replayVisually</code>: animated
+      replay; accessors <code>world()</code>, <code>seed()</code>, <code>moves()</code>,
+      <code>moveLog()</code>, <code>avatar()</code>.</td></tr>
+  <tr><td><code>Menu</code></td><td>none, all static</td>
+      <td><code>setup()</code>: canvas, double buffering, 80 by 40 scale; <code>showMainMenu()</code>
+      returns <code>N</code>, <code>L</code>, <code>R</code> or <code>Q</code>; <code>readSeed()</code>
+      collects digits until <code>S</code>; <code>showMessage(String)</code>.</td></tr>
+  <tr><td><code>SaveLoad</code></td><td><code>static final String FILE = "save.txt"</code></td>
+      <td><code>exists()</code>; <code>save(long, String)</code> writes two lines; <code>load()</code>
+      returns <code>String[]{seed, moves}</code> or <code>null</code>. No replay method; replay lives in
+      <code>Game</code> and <code>Main</code>.</td></tr>
+</table>
 
-<h3>core.Main</h3>
-<p>Entry point. Owns the top-level loop: show the main menu, then either start a new game from a typed
-seed or load one from disk, then hand control to <code>Game.run()</code>. Holds no world state itself.</p>
+<h2>3. Task 3: World Generation</h2>
+<pre>generate(world):
+  fill the grid with NOTHING
+  placeRooms: rectangles, sides 4 to 8, one tile off the edge; skip
+              candidates touching a placed room; stop at 14 rooms or 400 tries
+  connectRooms: center-to-center L hallway from each room to the
+              nearest room placed before it; coin flip picks leg order
+  decorate: 6% grass, 3% flowers per floor tile; 2x2 pond in 1 of 3
+              rooms 6x6 or larger, never covering the room center
+  addWalls: NOTHING beside floor, grass, flower or water becomes WALL</pre>
+<p>Placement is rejection sampling: a candidate is skipped when <code>touches</code> fires against a placed
+room; the check grows both rectangles by a tile, so accepted rooms never share a wall.
+<code>connectRooms</code> joins room <code>i</code> to the nearest of rooms <code>0..i-1</code>, so each
+room hangs off an already-connected one and the hallways form a tree. I verified the tree claim from outside
+the generator: a scratch harness flood-filled 200 worlds from the spawn tile and every walkable tile was
+reachable. The shipped code runs no such self-check.</p>
+<p>Decoration runs after the hallways, so corridors get grass and flowers too; a pond is a small obstacle
+because water is not walkable, and the wall pass wraps water as well. The start tile comes from
+<code>Game.spawnPoint()</code>: list every walkable tile, pick one with a fresh <code>Random</code> from
+the same seed.</p>
 
-<h3>core.World</h3>
+<h2>4. Task 4: Main Menu and Seed Entry</h2>
+<p><code>Main</code> calls <code>Menu.setup()</code> once, then loops on <code>showMainMenu()</code>, which
+returns on the first <code>N</code>, <code>L</code>, <code>R</code> or <code>Q</code>; other keys do
+nothing. <code>readSeed()</code> echoes typed digits, and <code>S</code>, once a digit exists, hands the
+string to <code>Long.parseLong</code>. <code>L</code> or <code>R</code> with no save shows a notice
+and returns to the menu.</p>
+
+<h2>5. Task 5: Interactivity</h2>
+<p>The <code>Game</code> constructor builds the <code>World</code>, generates, and places the avatar at
+<code>spawnPoint()</code>; a saved move string (the <code>L</code> path) is replayed immediately, so the
+first frame already shows the resumed state. <code>run()</code> initializes the renderer at 44 rows (40
+world, 4 HUD) and loops: drain keys, render <code>view()</code>, draw the HUD, show, pause 16 ms.</p>
+<p><code>handleKey</code> lowercases first. <code>WASD</code> call <code>step</code>, which counts the move
+and appends it to <code>moveLog</code> only when <code>Avatar.move</code> succeeds; a move into a wall,
+water or off the grid is never recorded. <code>:</code> sets <code>colonHeld</code> and the next key
+completes the command: only <code>q</code> does anything, everything else after a colon is swallowed.</p>
+
+<h2>6. Task 6: HUD</h2>
+<p><code>drawHud()</code> runs after <code>renderFrame</code> in the 4 rows above the world: seed, avatar
+position and move count on the first line, key hints and the line-of-sight state on the second, and a
+right-aligned hover label from <code>StdDraw.mouseX()</code>/<code>mouseY()</code>: a tile's
+<code>description()</code> inside the world, "hover the world" above the grid, "outside the world"
+off-grid. When line of sight is on, a hidden tile says "unseen" instead of naming what it really is.</p>
+
+<h2>7. Task 7: Saving and Loading</h2>
+<p><code>:q</code> calls <code>SaveLoad.save(seed, moveLog.toString())</code> and exits.
+<code>save.txt</code> is two lines, the seed then the moves. <code>load()</code> returns the pair as a
+<code>String[]</code> (seed at index 0, moves at 1) or <code>null</code>; a seed line with no move line
+loads with empty moves.</p>
+<p>Loading rebuilds rather than reads: <code>Main</code> feeds the pair into the <code>Game</code>
+constructor, which regenerates the grid and applies the moves through the same <code>step</code> path used
+live, so position and move count come back identical. The line-of-sight toggle is not saved and always
+starts off.</p>
+
+<h2>8. Task 8: Ambition Features</h2>
+<h3>Line of sight (v)</h3>
+<p><code>v</code> flips <code>lineOfSight</code>. <code>view()</code> normally returns the world's own
+grid; with the mode on it builds a copy: the avatar's tile marked, then about 420 rays at 0.015 rad spacing.
+<code>castRay</code> starts at the tile center, advances half a tile per step out to
+<code>SIGHT_RADIUS = 10</code>, marks each tile it crosses, and stops after marking the first wall, so walls
+stay visible; unseen tiles draw as <code>NOTHING</code>. Only the renderer copy changes, so saves are
+untouched; at this step size a ray can slip through a wall corner, and 0.015 was the compromise.</p>
+<h3>Replay (R)</h3>
+<p><code>R</code> loads the save like <code>L</code>, but builds a fresh <code>Game</code> from the seed
+alone and hands the moves to <code>replayVisually</code>: each recorded move goes through the same
+<code>replay</code>/<code>step</code> path as live play, one frame per move with a 45 ms pause;
+<code>run()</code> then takes over from that state, and <code>:q</code> saves again with the replayed moves
+in the log.</p>
+
+<h2>9. Edge Cases and Testing</h2>
 <ul>
-  <li><code>TETile[][] tiles</code> — the grid; <code>tiles[x][y]</code> is one tile.</li>
-  <li><code>int width</code>, <code>int height</code> — grid dimensions.</li>
-</ul>
-<p>Methods: <code>tileAt(x, y)</code>, <code>setTile(x, y, tile)</code>, <code>inBounds(x, y)</code>,
-<code>fill(tile)</code>. Nothing else; the class stays a thin wrapper so no one mutates the array directly.</p>
-
-<h3>core.WorldGenerator</h3>
-<ul>
-  <li><code>Random rand</code> — seeded from the user's seed, so a seed always yields the same world.</li>
-  <li><code>List&lt;Room&gt; rooms</code> — rooms placed so far, in placement order.</li>
-</ul>
-<p>Methods: <code>generate(World)</code> runs the passes in order; <code>placeRooms()</code>,
-<code>connectRooms()</code>, <code>decorate()</code>, <code>addWalls()</code>, <code>spawnPoint()</code>.</p>
-
-<h3>core.Room</h3>
-<ul>
-  <li><code>int x, y, width, height</code> — top-left corner and size.</li>
-</ul>
-<p>Methods: <code>centerX()</code>, <code>centerY()</code>, <code>intersects(Room other)</code> (true when
-the rooms touch, with a one-tile gap), <code>carve(World world)</code> fills the interior with
-<code>Tileset.FLOOR</code>.</p>
-
-<h3>core.Avatar</h3>
-<ul>
-  <li><code>int x, y</code> — current position.</li>
-</ul>
-<p>Methods: <code>move(World world, int dx, int dy)</code> moves only when the target tile is walkable
-(floor, grass, flower, sand, unlocked door) and returns whether the position changed; <code>draw(World)</code>
-puts <code>Tileset.AVATAR</code> on the grid.</p>
-
-<h3>core.Game</h3>
-<ul>
-  <li><code>World world</code>, <code>Avatar avatar</code>, <code>TERenderer renderer</code>.</li>
-  <li><code>long seed</code> — kept so the save string can be rebuilt later.</li>
-  <li><code>StringBuilder moves</code> — every accepted move, appended as one character (<code>w a s d</code>).</li>
-  <li><code>boolean menuOpen</code> — true while <code>ESC</code> menu is displayed.</li>
-</ul>
-<p>Methods: <code>run()</code> (the render/input loop), <code>handleKey(char c)</code>,
-<code>drawHud()</code>, <code>save()</code>.</p>
-
-<h3>core.Menu</h3>
-<p>Static screens drawn with <code>StdDraw</code>: <code>showMainMenu()</code> returns
-<code>'N'</code>, <code>'L'</code> or <code>'Q'</code>; <code>readSeed()</code> accumulates typed digits
-on screen and returns a <code>long</code> when <code>S</code> is pressed. Lowercase input is normalized at
-the top of each loop so the rest of the code sees one case.</p>
-
-<h3>core.SaveLoad</h3>
-<ul>
-  <li><code>static final String FILE = "save.txt"</code> — save location.</li>
-</ul>
-<p>Methods: <code>save(long seed, String moves)</code> writes <code>&lt;seed&gt;s&lt;moves&gt;</code>;
-<code>load()</code> reads that string back and returns it as a <code>long</code> plus a
-<code>String</code>; <code>replay(long seed, String moves)</code> builds the world and applies the moves in
-order to reach the saved state.</p>
-
-<h2>3. Algorithms</h2>
-
-<h3>3.1 World generation</h3>
-<pre>generate():
-  fill every tile with NOTHING
-  repeat until N rooms are placed (or 200 attempts):
-      pick w = uniform(4, 9), h = uniform(4, 9), x, y inside the grid
-      if the new room touches any placed room (1-tile buffer): skip it
-      carve it to FLOOR and remember it
-  for each room after the first:
-      connect its center to the nearest already-connected room's center
-      with an L-shaped hallway; the horizontal leg goes first half the time
-  sprinkle decoration on FLOOR tiles: grass, flowers, occasional water pond
-  every tile with a FLOOR (or walkable) neighbor becomes WALL
-  avatar spawns on a random FLOOR tile</pre>
-<p>Connecting each room to the <em>nearest already connected</em> room guarantees the whole world is
-reachable; no separate graph search is needed at generation time. A one-pass flood fill over FLOOR tiles is
-still run afterwards as a self-check during development: if the reachable count is smaller than the total
-floor count, the generator throws, which is how corridor bugs get caught immediately instead of during
-play-testing.</p>
-
-<h3>3.2 Menu flow</h3>
-<pre>showMainMenu: draw title + N / L / Q, loop on keys until one of them is pressed
-readSeed:     digits are appended to a StringBuilder and echoed on screen;
-              S starts the game, the string is parsed as a long
-load:         read save.txt, rebuild the world from the seed, replay the moves</pre>
-
-<h3>3.3 Interactivity and rendering</h3>
-<p>The game loop polls <code>StdDraw.hasNextKeyTyped()</code>, consumes one character, updates the model,
-then redraws. Movement is four-directional; a blocked move costs nothing and is not recorded. The avatar's
-old tile is restored to the tile underneath it (kept in the <code>World</code> grid) before the new one is
-painted, so walking over flowers does not erase them.</p>
-
-<h3>3.4 HUD</h3>
-<p>A fixed band above the world shows the seed, the avatar coordinates, the number of moves, and the key
-hints. It is drawn after <code>renderFrame</code> on every frame; the band is reserved by initializing the
-renderer with a height larger than the world height.</p>
-
-<h3>3.5 Saving and loading</h3>
-<p>A save is the seed followed by the recorded moves, for example <code>12345swasdww</code>. Loading
-regenerates the world from the seed and replays the moves, which lands the avatar in the exact same spot
-with the exact same world. This keeps save files tiny and makes determinism testable: replaying the same
-string twice must produce identical grids (checked by comparing the grid before and after a save/load
-round trip).</p>
-
-<h3>3.6 Ambition features</h3>
-<p>The 30 ambition points come from one primary feature and one secondary feature, both of which reuse
-what the base game already tracks.</p>
-<p><em>Line of sight</em> (primary). While it is on, the renderer only receives the tiles the avatar can
-actually see: rays are cast from the avatar in every direction, each ray stops at the first wall, and every
-tile the rays never reach is drawn as empty space. Toggling it on and off is a single keypress, and the
-world itself is untouched, so the toggle has no effect on saving.</p>
-<p><em>Replay</em> (secondary). The save file already contains the seed plus every accepted move, so the
-menu can rebuild the world and re-apply that move list one step at a time, animating the whole run; when the
-replay ends the game is left running in exactly the state the save describes.</p>
-
-<h3>3.7 Saving keys</h3>
-<p>Saving happens in the world view: pressing <code>:</code> and then <code>q</code> writes the save file and
-exits immediately, as the spec requires. Loading is the <code>L</code> option on the main menu.</p>
-
-<h2>4. Edge Cases</h2>
-<ul>
-  <li>Seed 0 and very large seeds: the generator only uses the seed to construct <code>Random</code>, so any
-  <code>long</code> works.</li>
-  <li>A world where too few rooms fit: the attempt cap stops the loop and the world is still connected
-  because the rooms that exist are linked.</li>
-  <li>Avatar spawn: only walkable tiles are candidates, so the avatar never starts inside a wall.</li>
-  <li>Walking into a wall, water or a locked door: the move is rejected and not appended to the move log.</li>
-  <li>Missing or empty <code>save.txt</code>: load returns to the main menu instead of crashing.</li>
-  <li>Keys other than the documented ones (including Backspace on the seed screen) are ignored.</li>
+  <li>Any <code>long</code> works as a seed; too many typed digits would throw in
+  <code>Long.parseLong</code>, unguarded.</li>
+  <li>If the 400 tries run out before 14 rooms, the world is smaller but every placed room stays
+  connected.</li>
+  <li>The spawn tile is walkable, so the avatar never starts in a wall or in water.</li>
+  <li>Out-of-bounds reads return <code>NOTHING</code> and out-of-bounds writes are dropped in
+  <code>World</code>, so nothing throws at the grid edge.</li>
+  <li>Connectivity: a scratch harness generated 200 worlds, flood-filled from the spawn tile, and asserted
+  every walkable tile is reachable; the generator itself runs no such check.</li>
+  <li>Save/load round trip, same harness: random move strings, a save, a fresh <code>Game</code> from the
+  file, grids compared tile for tile.</li>
+  <li>By hand, since they need the window: menus, seed entry, hover labels, <code>:q</code>, walls and
+  water at the edges, line-of-sight corners, a long replay; the ray caster's corners were judged by
+  eye.</li>
 </ul>
 
-<h2>5. Testing Plan</h2>
-<ul>
-  <li>Generate 200 seeds in a headless harness and assert that every floor tile is reachable and that the
-  avatar spawns on floor.</li>
-  <li>Save/load round trip on random move sequences: the grid after loading must equal the grid before
-  saving, tile for tile.</li>
-  <li>Movement tests at the world edges and against each non-walkable tile type.</li>
-  <li>Manual play-testing of the menus, seed entry and HUD, since key handling is hard to assert headlessly.</li>
-</ul>
-
-<h2>6. Risks and Open Questions</h2>
-<ul>
-  <li>Line of sight is the feature most likely to look wrong: a ray that slips through a wall corner makes
-  the world look broken, so the ray spacing is tuned and the toggle is kept on one key so it can be compared
-  against the normal view instantly.</li>
-  <li>Save files depend on the generator staying deterministic for a given seed. Changing the generation
-  passes invalidates old saves, which is acceptable for a class project but is the first thing to document.</li>
-  <li>Long move logs make replays slow to watch; a replay of a few hundred moves already takes several
-  seconds at the current frame delay.</li>
-  <li>If a room layout ends up with very few rooms, the world looks sparse rather than broken; the attempt
-  cap keeps generation from hanging instead of forcing a minimum room count.</li>
-</ul>
-
-<h2>7. Division of Work</h2>
-<p>This is a single-person submission: all generation, menu, interaction, HUD, saving and the two ambition
-features were written by the same person, so there is no hand-off to describe. The order of work followed
-the spec: generation first, then the menu, then movement, the HUD, saving and finally the ambition
-features.</p>
+<h2>10. Division of Work</h2>
+<p>Single-person submission, so there is no split to report: I wrote everything myself, in the task order,
+ambition features last, since both depend on the move log and the render loop.</p>
 
 </body>
 </html>

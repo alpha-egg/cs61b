@@ -86,8 +86,9 @@ public class Game {
             while (StdDraw.hasNextKeyTyped()) {
                 handleKey(StdDraw.nextKeyTyped());
             }
-            renderer.renderFrame(view());
-            drawHud();
+            TETile[][] shown = view();
+            renderer.renderFrame(shown);
+            drawHud(shown);
             StdDraw.show();
             StdDraw.pause(16);
         }
@@ -98,8 +99,9 @@ public class Game {
         renderer.initialize(WORLD_WIDTH, WORLD_HEIGHT + HUD_HEIGHT);
         for (char key : savedMoves.toCharArray()) {
             replay(key);
-            renderer.renderFrame(view());
-            drawHud();
+            TETile[][] shown = view();
+            renderer.renderFrame(shown);
+            drawHud(shown);
             StdDraw.show();
             StdDraw.pause(45);
         }
@@ -147,7 +149,7 @@ public class Game {
         }
     }
 
-    private void drawHud() {
+    private void drawHud(TETile[][] shown) {
         StdDraw.setPenColor(200, 205, 215);
         StdDraw.setFont(new Font("Monaco", Font.PLAIN, 11));
 
@@ -164,6 +166,9 @@ public class Game {
             label = "hover the world";
         } else if (!world.inBounds(mouseX, mouseY)) {
             label = "outside the world";
+        } else if (shown[mouseX][mouseY] == Tileset.NOTHING
+                && world.tileAt(mouseX, mouseY) != Tileset.NOTHING) {
+            label = "unseen";
         } else {
             label = world.tileAt(mouseX, mouseY).description();
         }
