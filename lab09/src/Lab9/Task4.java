@@ -101,7 +101,7 @@ public class Task4 {
                     rand = new Random(SEED);
                     squares = load(world);
                 } else if (c == 'q') {
-                    return;
+                    System.exit(0);
                 }
             }
 

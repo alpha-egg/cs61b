@@ -70,7 +70,7 @@ public class Task3 {
                     addRandomSquare(world, rand);
                     squares += 1;
                 } else if (c == 'q') {
-                    return;
+                    System.exit(0);
                 }
             }
 
