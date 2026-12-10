@@ -168,6 +168,11 @@ public class ArrayDeque61B<T> implements Deque61B<T>, Iterable<T> {
     }
 
     @Override
+    public int hashCode() {
+        return toList().hashCode();
+    }
+
+    @Override
     public String toString() {
         return toList().toString();
     }
